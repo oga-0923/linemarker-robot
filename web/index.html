@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1e2023">
+<title>LineMarker Robot</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="bar">
+    <h1>LineMarker Robot</h1>
+    <div class="chips">
+      <div class="chip" id="chip-link"><span class="k">通信</span><span class="v">接続待ち</span></div>
+      <div class="chip" id="chip-drive"><span class="k">走行指令</span><span class="v">停止</span></div>
+      <div class="chip" id="chip-marker"><span class="k">白線指令</span><span class="v">—</span></div>
+      <div class="chip" id="chip-mode"><span class="k">モード</span><span class="v">—</span></div>
+    </div>
+  </header>
+
+  <div id="notice" class="notice" role="status" aria-live="polite"></div>
+
+  <main class="deck">
+    <section class="pad-area" aria-label="走行操作">
+      <div class="dpad">
+        <button class="btn dir up" data-drive="fwd" aria-label="前進">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 21 18H3z"/></svg><span>前進</span>
+        </button>
+        <button class="btn dir left" data-drive="left" aria-label="左旋回">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 18 3v18z"/></svg><span>左旋回</span>
+        </button>
+        <button class="btn stop" data-drive="stop" aria-label="停止">STOP<span>停止</span></button>
+        <button class="btn dir right" data-drive="right" aria-label="右旋回">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12 6 21V3z"/></svg><span>右旋回</span>
+        </button>
+        <button class="btn dir down" data-drive="back" aria-label="後退">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 3 6h18z"/></svg><span>後退</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="marker-area" aria-label="白線引き装置">
+      <button class="btn mk mk-on" id="btn-on" data-marker="on">白線 ON<small>下ろす</small></button>
+      <button class="btn mk mk-off" id="btn-off" data-marker="off">白線 OFF<small>上げる</small></button>
+      <p class="hint">表示は送信・受理された<b>指令</b>です。<br>位置センサーがないため実際の位置は目視で確認してください。</p>
+    </section>
+  </main>
+</div>
+<script src="controller.js"></script>
+</body>
+</html>

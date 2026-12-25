@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LineMarker 模擬環境</title>
+<style>
+  body { margin: 0; background: #15171a; color: #e8eaed; font-family: "Yu Gothic UI", "Meiryo", system-ui, sans-serif; }
+  header { padding: 10px 16px; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  header p { margin: 0; color: #9aa0a6; font-size: 13px; }
+  .wrap { display: flex; gap: 16px; padding: 0 16px 16px; flex-wrap: wrap; align-items: flex-start; }
+  .phone { border: 10px solid #000; border-radius: 26px; background: #000; box-shadow: 0 0 0 2px #333; }
+  .phone iframe { display: block; width: 844px; height: 390px; border: 0; border-radius: 14px; }
+  .side { display: flex; flex-direction: column; gap: 10px; min-width: 340px; flex: 1; }
+  canvas { background: #2b2b2b; border-radius: 10px; width: 100%; max-width: 560px; aspect-ratio: 1; }
+  table { border-collapse: collapse; font-size: 13px; }
+  td { padding: 2px 10px 2px 0; vertical-align: top; }
+  td:first-child { color: #9aa0a6; white-space: nowrap; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 8px; border: 1px solid #555; background: #2a2d31; color: #fff; cursor: pointer; }
+  button:hover { background: #383c42; }
+  .warn { color: #ffc928; } .bad { color: #ff6b61; } .ok { color: #2fd37a; }
+  ul { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: #c0c4c9; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LineMarker Robot 模擬環境（PC）</h1>
+  <p>左がスマホ操作画面（同じものが http://127.0.0.1:8080/ で開けます）。右は出力値から計算した俯瞰図の目安です。モーター・サーボには出力していません。</p>
+</header>
+<div class="wrap">
+  <div class="phone"><iframe id="ctrl" src="/" title="操作画面"></iframe></div>
+  <div class="side">
+    <canvas id="cv" width="560" height="560"></canvas>
+    <div class="btns">
+      <button id="b-block">通信を2秒遮断</button>
+      <button id="b-block5">通信を5秒遮断</button>
+      <button id="b-fault">制御例外を発生</button>
+      <button id="b-reboot">模擬再起動・位置リセット</button>
+      <button id="b-reload">操作画面を再読込</button>
+    </div>
+    <table id="tbl"></table>
+    <div>最近の出来事<ul id="ev"></ul></div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var cv = document.getElementById('cv'), g = cv.getContext('2d');
+  var SCALE = 120; // px / m
+  var LABEL = { stop: '停止', fwd: '前進', back: '後退', left: '左旋回', right: '右旋回' };
+  function post(path) { fetch(path).catch(function () {}); }
+  document.getElementById('b-block').onclick = function () { post('/sim/block?ms=2000'); };
+  document.getElementById('b-block5').onclick = function () { post('/sim/block?ms=5000'); };
+  document.getElementById('b-fault').onclick = function () { post('/sim/fault'); };
+  document.getElementById('b-reboot').onclick = function () { post('/sim/reboot'); };
+  document.getElementById('b-reload').onclick = function () { document.getElementById('ctrl').contentWindow.location.reload(); };
+
+  function draw(s) {
+    var W = cv.width, H = cv.height;
+    var cx = W / 2 - s.x * SCALE, cy = H / 2 + s.y * SCALE;
+    g.fillStyle = '#2b2b2b'; g.fillRect(0, 0, W, H);
+    // 0.5m グリッド
+    g.strokeStyle = '#363636'; g.lineWidth = 1;
+    var step = 0.5 * SCALE;
+    for (var x = ((cx % step) + step) % step; x < W; x += step) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+    for (var y = ((cy % step) + step) % step; y < H; y += step) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    // 白線
+    g.strokeStyle = '#f5f5f5'; g.lineWidth = 6; g.lineCap = 'round';
+    var t = s.trail;
+    for (var i = 1; i < t.length; i++) {
+      if (t[i][2] && t[i - 1][2]) {
+        g.beginPath(); g.moveTo(cx + t[i - 1][0] * SCALE, cy - t[i - 1][1] * SCALE);
+        g.lineTo(cx + t[i][0] * SCALE, cy - t[i][1] * SCALE); g.stroke();
+      }
+    }
+    // 車体
+    g.save(); g.translate(W / 2, H / 2); g.rotate(-s.th + Math.PI / 2);
+    g.fillStyle = '#5b6470'; g.fillRect(-14, -22, 28, 40);
+    g.fillStyle = '#111'; g.fillRect(-20, -6, 6, 16); g.fillRect(14, -6, 6, 16);
+    g.fillStyle = '#ffd21f'; g.beginPath(); g.moveTo(0, -30); g.lineTo(-7, -20); g.lineTo(7, -20); g.fill();
+    g.fillStyle = s.m === 'on' ? '#3ee07f' : '#888'; g.beginPath(); g.arc(0, 14.4, 5, 0, 7); g.fill();
+    g.restore();
+  }
+
+  function row(k, v, cls) { return '<tr><td>' + k + '</td><td class="' + (cls || '') + '">' + v + '</td></tr>'; }
+
+  function tick() {
+    fetch('/sim/state').then(function (r) { return r.json(); }).then(function (s) {
+      draw(s);
+      document.getElementById('tbl').innerHTML =
+        row('受理中の走行指令', LABEL[s.d] || s.d, s.d !== 'stop' ? 'warn' : '') +
+        row('左右モーター出力', s.out[0].toFixed(2) + ' / ' + s.out[1].toFixed(2)) +
+        row('ドライバ状態', s.motor_state) +
+        row('白線指令', s.m === 'on' ? 'ON（下ろす）' : 'OFF（上げる）', s.m === 'on' ? 'ok' : '') +
+        row('サーボ', s.mc ? ('校正済み ' + (s.us || '-') + 'µs') : '未校正（模擬では指令のみ）', s.mc ? '' : 'warn') +
+        row('停止ロック', s.armed ? '解除（走行可）' : 'ロック中（理由: ' + s.trip + '）', s.armed ? 'ok' : 'warn') +
+        row('異常', s.fault || 'なし', s.fault ? 'bad' : '') +
+        row('操縦端末', s.owner ? 'session ' + s.owner : 'なし') +
+        row('通信遮断(模擬)', s.blocked ? '遮断中' : '—', s.blocked ? 'bad' : '') +
+        row('白線を引いた距離', s.painted_m.toFixed(2) + ' m（目安）');
+      document.getElementById('ev').innerHTML = s.events.slice().reverse().map(function (e) { return '<li>' + e + '</li>'; }).join('');
+    }).catch(function () {}).then(function () { setTimeout(tick, 100); });
+  }
+  tick();
+})();
+</script>
+</body>
+</html>
