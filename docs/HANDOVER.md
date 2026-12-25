@@ -6,7 +6,7 @@ Claude（Anthropic, Claude Opus 5.5 / Claude Code デスクトップ）
 
 ■ 総合進捗
 ソフトウェア一式（Pico W 用 MicroPython ファームウェア、スマホ操作画面、PC模擬環境、自動テスト、README）は初版完成。
-PC上の自動テスト66件はすべて成功。実機（Pico W・モーター・サーボ・スマホ実機）での確認はまだ行っていない。
+PC上の自動テスト71件はすべて成功。実機（Pico W・モーター・サーボ・スマホ実機）での確認はまだ行っていない。
 初期設定は DRY_RUN=True（モーター・サーボに出力しない）、サーボは未校正（MARKER_UP_US / MARKER_DOWN_US = None）。
 進捗の目安：ソフトウェア 約80%、実機適合 0%。
 
@@ -27,7 +27,7 @@ PC上の自動テスト66件はすべて成功。実機（Pico W・モーター�
 7. 設定検査（config_check.py）：GPIO範囲、Pico W無線用ピン(GP23/24/25/29)禁止、ピン重複、RP2040 PWMスライスの周波数競合・同一PWM出力、値の範囲、パスワード長、サーボ校正値。エラー時はGPIOを使わない模擬モードで起動。
 8. ハードウェア分離：motor.py（TB6612MotorDriver / DryRunMotorDriver）、servo.py（PwmServoOutput / DryRunServoOutput）。部品変更時は同じメソッドのクラスを追加して main.py の build_outputs() で切替。
 9. PC模擬環境：Pico W と同じ制御コードを CPython で実行。操作画面＋俯瞰図（白線の軌跡）、通信遮断・例外発生・再起動のボタン。
-10. ツール：tools/deploy.ps1（mpremote 一括転送）、tools/run_tests.ps1、tools/servo_calibrate.py（人が見ながら10µs刻みで上下位置を決める校正ツール）。
+10. ツール：tools/comm_check.py（PC を LineMarker の Wi-Fi につないで、配信・WebSocket・応答時間・停止ロック・重複/古い指令・2台目拒否・走行・白線・タイムアウト・STOP・切断・再接続を自動確認し logs/ に保存。実機モードでは --allow-real がない限り動く確認をスキップ）、tools/deploy.ps1（mpremote 一括転送）、tools/run_tests.ps1、tools/servo_calibrate.py（人が見ながら10µs刻みで上下位置を決める校正ツール）。
 11. README（日本語・初心者向け）：部品表、GPIO対応表、配線図、電源構成と電流確認、MicroPython/Thonny導入、転送、スマホ接続、回転方向調整、サーボ校正、通信切断試験、トラブルシューティング、通信仕様。
 
 ■ ファイル保存先
@@ -35,8 +35,8 @@ C:\Users\2212010\OneDrive - 静岡理工科大学\M1 後期\電子機械制御�
   main.py / config.py / config_check.py / compat.py / app.py / drive_logic.py / motor.py / servo.py / safety.py / web_server.py / wifi_manager.py
   web\index.html / web\style.css / web\controller.js
   simulation\run_sim.py / simulation\sim.html
-  tests\（test_drive_logic.py, test_safety.py, test_servo_config.py, test_web_integration.py, controller.test.js, helpers.py）
-  tools\（deploy.ps1, run_tests.ps1, servo_calibrate.py）
+  tests\（test_drive_logic.py, test_safety.py, test_servo_config.py, test_web_integration.py, test_comm_check.py, controller.test.js, helpers.py）
+  tools\（comm_check.py, deploy.ps1, run_tests.ps1, servo_calibrate.py）
   README.md / docs\HANDOVER.md
 git リポジトリ（ブランチ main）を GitHub の非公開リポジトリ https://github.com/oga-0923/linemarker-robot にプッシュ済み（2026-12-25）。
 参考にした既存コード：同階層の auto_tunk\pico（Pico W + TB6612FNG のラジコン。GPIO割り当てを踏襲）。
@@ -56,7 +56,8 @@ git リポジトリ（ブランチ main）を GitHub の非公開リポジトリ
 
 ■ テスト実施結果
 PC（Windows 11, Python 3.10.5, Node.js 24）で実施、すべて成功：
-  Python unittest 58件（走行ロジック・安全監視・サーボ・設定検査・HTTP/WebSocket結合）
+  Python unittest 63件（走行ロジック・安全監視・サーボ・設定検査・HTTP/WebSocket結合・通信確認ツール）
+  通信確認ツール（tools/comm_check.py）を PC模擬環境に実行：31項目 OK、タイムアウト停止 約360ms（3回とも）
   JavaScript 8件（入力判定・マルチタッチ）
   mpy-cross（MicroPython v1.29）で全ファイルのコンパイル成功（構文互換のみ確認）
   ブラウザ（アプリ内ブラウザ, 844×390 / 390×844）で合成ポインターイベントにより確認
@@ -112,7 +113,7 @@ PC（Windows 11, Python 3.10.5, Node.js 24）で実施、すべて成功：
 
 ■ 次に実施すべき作業
 1. 部品の型番確定 → config.py のピン・速度を合わせる
-2. 模擬モード（DRY_RUN=True）のまま Pico W に書き込み、スマホ実機で接続・操作画面・マルチタッチ・画面ロック時の切断を確認
+2. 模擬モード（DRY_RUN=True）のまま Pico W に書き込み、PC を LineMarker の Wi-Fi につないで python tools\comm_check.py を実行（全項目 OK を確認、logs\ の結果を保存）。続けてスマホ実機で接続・操作画面・マルチタッチ・画面ロック時の切断を確認
 3. 配線と電源（GND共通、TB6612 VCC=3.3V、遮断スイッチ、ヒューズ）を確認
 4. タイヤを浮かせて DRY_RUN=False → 回転方向・旋回の確認（README 9-2）
 5. tools/servo_calibrate.py でサーボ校正（README 9-4）→ MARKER_UP_US / MARKER_DOWN_US を設定
