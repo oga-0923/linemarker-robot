@@ -38,7 +38,7 @@ C:\Users\2212010\OneDrive - 静岡理工科大学\M1 後期\電子機械制御�
   tests\（test_drive_logic.py, test_safety.py, test_servo_config.py, test_web_integration.py, controller.test.js, helpers.py）
   tools\（deploy.ps1, run_tests.ps1, servo_calibrate.py）
   README.md / docs\HANDOVER.md
-ローカル git リポジトリ（ブランチ main）にコミット済み。GitHub へのプッシュは未実施（ユーザー確認待ち）。
+git リポジトリ（ブランチ main）を GitHub の非公開リポジトリ https://github.com/oga-0923/linemarker-robot にプッシュ済み（2026-12-25）。
 参考にした既存コード：同階層の auto_tunk\pico（Pico W + TB6612FNG のラジコン。GPIO割り当てを踏襲）。
 
 ■ 起動方法
@@ -108,8 +108,7 @@ PC（Windows 11, Python 3.10.5, Node.js 24）で実施、すべて成功：
 2. GPIO 割り当てを参考構成（auto_tunk と同じ GP2〜GP9、サーボ GP15）のままでよいか
 3. 白線引き装置の構造（サーボの電源を切ったとき下がるか、上げ動作で引っかからないか）→ MARKER_RAISE_ON_FAILSAFE を True にしてよいか
 4. バッテリーの種類・電圧
-5. GitHub の非公開リポジトリを新規作成してプッシュしてよいか
-6. Wi-Fi パスワードの決定
+5. Wi-Fi パスワードの決定
 
 ■ 次に実施すべき作業
 1. 部品の型番確定 → config.py のピン・速度を合わせる
